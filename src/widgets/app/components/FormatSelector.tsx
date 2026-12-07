@@ -1,23 +1,23 @@
 import { useApp } from '../context/AppContext.js'
+import { panelRow, rowTitle } from '../../../shared/ui/panel.css.js'
+import { segment, segmentedTrack } from '../../../shared/ui/segmented.css.js'
+
+const FORMATS = ['image/jpeg', 'image/webp', 'image/png']
 
 export default function FormatSelector() {
-  const { currentMode, currentFormat, setCurrentFormat, t } = useApp()
-
-  const formats = ['image/jpeg', 'image/webp', 'image/png']
+  const { currentFormat, setCurrentFormat, t } = useApp()
 
   return (
-    <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 flex flex-col gap-3">
-      <p className="text-xs font-semibold uppercase tracking-widest text-neutral-500">{t.format}</p>
-      <div className="grid gap-2 grid-cols-3">
-        {formats.map(mime => (
+    <section className={panelRow}>
+      <p className={rowTitle}>{t.format}</p>
+      <div className={segmentedTrack()}>
+        {FORMATS.map(mime => (
           <button
             key={mime}
+            type="button"
+            aria-pressed={currentFormat === mime}
             onClick={() => setCurrentFormat(mime)}
-            className={`px-3 py-2 rounded-lg text-sm font-medium border transition-all ${
-              currentFormat === mime
-                ? 'bg-violet-700/40 border-violet-600 text-violet-200'
-                : 'bg-neutral-800 border-neutral-700 text-neutral-400 hover:border-neutral-500'
-            }`}
+            className={segment({ selected: currentFormat === mime })}
           >
             {mime.split('/')[1].toUpperCase()}
           </button>

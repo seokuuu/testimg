@@ -2,6 +2,9 @@ import { drawToCanvas, canvasToBlob, applyAlphaNoise } from '../../shared/lib/ca
 import { formatBytes } from '../../shared/lib/format.js'
 import type { Messages } from '../../shared/i18n/messages.js'
 
+/** 용량 기준 모드의 시작 해상도. 목표 용량에 못 미치면 이 비율을 유지한 채 확대한다 */
+export const FILESIZE_BASE = { w: 1920, h: 1080 } as const
+
 export async function adjustToTargetSize(
   canvas: HTMLCanvasElement,
   targetBytes: number,

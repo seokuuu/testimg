@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { PRESETS, type Preset } from '../../../entities/preset/presets.js'
 import { useApp } from '../context/AppContext.js'
+import Modal from '../../../shared/ui/Modal.js'
+import { input } from '../../../shared/ui/field.css.js'
+import { CheckIcon, SearchIcon } from '../../../shared/ui/icons.js'
+import * as s from './PresetModal.css.js'
 
 type Props = {
   open: boolean
@@ -8,7 +12,7 @@ type Props = {
 }
 
 export default function PresetModal({ open, onClose }: Props) {
-  const { selectPreset, t } = useApp()
+  const { selectPreset, selectedPreset, t } = useApp()
   const [query, setQuery] = useState('')
 
   if (!open) return null
@@ -17,50 +21,50 @@ export default function PresetModal({ open, onClose }: Props) {
     p.label.toLowerCase().includes(query.toLowerCase())
   )
 
-  function handleSelect(preset: Preset) {
-    selectPreset(preset)
+  function handleClose() {
     setQuery('')
     onClose()
   }
 
+  function handleSelect(preset: Preset) {
+    selectPreset(preset)
+    handleClose()
+  }
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-      onClick={e => e.target === e.currentTarget && onClose()}
-    >
-      <div className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-md flex flex-col max-h-[80vh]">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-800">
-          <h2 className="font-semibold text-white">{t.selectPreset}</h2>
-          <button onClick={onClose} className="text-neutral-400 hover:text-white transition-colors">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        <div className="px-5 py-3 border-b border-neutral-800">
-          <input
-            autoFocus
-            type="text"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder={t.searchPreset}
-            className="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-500"
-          />
-        </div>
-        <ul className="overflow-y-auto flex-1 py-2">
-          {filtered.map(p => (
+    <Modal title={t.selectPreset} onClose={handleClose} closeLabel={t.close} flush>
+      <div className={s.searchWrap}>
+        <SearchIcon className={s.searchIcon} />
+        <input
+          autoFocus
+          type="text"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          placeholder={t.searchPreset}
+          aria-label={t.searchPreset}
+          className={`${input} ${s.searchInput}`}
+        />
+      </div>
+      <ul className={s.list}>
+        {filtered.map(p => {
+          const isSelected = selectedPreset?.label === p.label
+          return (
             <li key={p.label}>
               <button
+                type="button"
                 onClick={() => handleSelect(p)}
-                className="w-full text-left px-5 py-3 hover:bg-neutral-800 transition-colors flex items-center justify-between"
+                className={`${s.item} ${isSelected ? s.itemSelected : ''}`}
+                aria-current={isSelected || undefined}
               >
-                <span className="text-sm text-white font-medium">{p.label}</span>
-                <span className="text-xs text-neutral-500 ml-2">{p.ratio}</span>
+                <span className={s.check}>{isSelected && <CheckIcon />}</span>
+                <span className={s.itemLabel}>{p.label}</span>
+                <span className={s.itemRatio}>{p.ratio}</span>
               </button>
             </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+          )
+        })}
+        {filtered.length === 0 && <li className={s.empty}>{t.noResults}</li>}
+      </ul>
+    </Modal>
   )
 }
