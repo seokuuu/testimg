@@ -24,7 +24,7 @@
 | UI 프레임워크 | React 19 |
 | 언어 | TypeScript 5 |
 | 번들러 | Vite 7 |
-| 스타일 | Tailwind CSS 4 |
+| 스타일 | Vanilla Extract |
 | 아키텍처 | Feature-Sliced Design (FSD) |
 | 분석 | Google Analytics 4 |
 | 피드백 | Formspree |

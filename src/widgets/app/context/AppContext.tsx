@@ -3,6 +3,15 @@ import { PRESETS, type Preset } from '../../../entities/preset/presets.js'
 import { MESSAGES, type Lang, type Messages } from '../../../shared/i18n/messages.js'
 import { COLOR_PALETTES, type Mode, type Palette } from '../../../shared/lib/color.js'
 
+export type OutputInfo = {
+  /** 생성 당시의 settingsKey. 현재 설정과 다르면 결과 정보를 표시하지 않는다 */
+  key: string
+  w: number
+  h: number
+  bytes: number
+  format: string
+}
+
 type AppContextValue = {
   lang: Lang
   t: Messages
@@ -25,6 +34,9 @@ type AppContextValue = {
   rerollPalette: () => Palette
   selectedPreset: Preset | null
   isGenerateDisabled: boolean
+  settingsKey: string
+  lastOutput: OutputInfo | null
+  setLastOutput: (v: OutputInfo | null) => void
   toggleLang: () => void
   setMode: (mode: Mode) => void
   setWidth: (raw: string) => void
@@ -64,6 +76,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [selectedPreset, setSelectedPreset] = useState<Preset | null>(
     PRESETS.find(p => p.w === 1920 && p.h === 1080) ?? null
   )
+
+  const [lastOutput, setLastOutput] = useState<OutputInfo | null>(null)
 
   const t = MESSAGES[lang]
 
@@ -109,6 +123,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     )) ||
     (currentMode === 'filesize' && inputSize === '')
 
+  const settingsKey = [currentMode, currentW, currentH, targetSizeMB, currentFormat, showInfo, memo].join('|')
+
   return (
     <AppContext.Provider value={{
       lang, t,
@@ -121,6 +137,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       palette, rerollPalette,
       selectedPreset,
       isGenerateDisabled,
+      settingsKey, lastOutput, setLastOutput,
       toggleLang, setMode, setWidth, setHeight, setSize, selectPreset,
     }}>
       {children}

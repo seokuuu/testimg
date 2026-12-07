@@ -2,8 +2,11 @@ import { useState, useEffect, useRef, useTransition } from 'react'
 import { useApp } from '../context/AppContext.js'
 import { drawToCanvas, drawTextOnly, canvasToBlob } from '../../../shared/lib/canvas.js'
 import { formatBytes } from '../../../shared/lib/format.js'
-import { adjustToTargetSize } from '../../../features/generate/adjustSize.js'
+import { adjustToTargetSize, FILESIZE_BASE } from '../../../features/generate/adjustSize.js'
 import { trackDownload } from '../../../features/analytics/ga.js'
+import Modal from '../../../shared/ui/Modal.js'
+import { button } from '../../../shared/ui/button.css.js'
+import * as s from './GenerateButton.css.js'
 
 function isInAppBrowser() {
   const ua = navigator.userAgent
@@ -12,7 +15,7 @@ function isInAppBrowser() {
 }
 
 export default function GenerateButton() {
-  const { currentMode, currentW, currentH, currentFormat, targetSizeMB, showInfo, memo, rerollPalette, isGenerateDisabled, t } = useApp()
+  const { currentMode, currentW, currentH, currentFormat, targetSizeMB, showInfo, memo, rerollPalette, isGenerateDisabled, settingsKey, setLastOutput, t } = useApp()
   const [isPending, startTransition] = useTransition()
   const [progress, setProgress] = useState(0)
   const [statusMsg, setStatusMsg] = useState('')
@@ -52,6 +55,7 @@ export default function GenerateButton() {
       return
     }
 
+    const requestKey = settingsKey
     startTransition(async () => {
       updateProgress(5, t.generating)
 
@@ -71,7 +75,7 @@ export default function GenerateButton() {
           blob = await canvasToBlob(canvas, currentFormat, 1.0)
           updateProgress(90)
         } else {
-          const fsW = 1920, fsH = 1080
+          const { w: fsW, h: fsH } = FILESIZE_BASE
           canvas.width = fsW
           canvas.height = fsH
           const targetBytes = targetSizeMB * 1024 * 1024
@@ -85,19 +89,11 @@ export default function GenerateButton() {
           blob = await canvasToBlob(canvas, currentFormat, 1.0)
         }
 
-        updateProgress(100, `${t.done}`)
-
-        const previewCanvas = document.getElementById('preview-canvas') as HTMLCanvasElement | null
-        if (previewCanvas) {
-          const ctx = previewCanvas.getContext('2d')!
-          previewCanvas.width = canvas.width
-          previewCanvas.height = canvas.height
-          ctx.drawImage(canvas, 0, 0)
-          const meta = document.getElementById('preview-meta')
-          if (meta) meta.textContent = `${canvas.width} × ${canvas.height} px · ${formatBytes(blob.size)} · ${currentFormat.split('/')[1].toUpperCase()}`
-        }
+        updateProgress(100, t.done)
 
         const ext = currentFormat.split('/')[1]
+        setLastOutput({ key: requestKey, w: canvas.width, h: canvas.height, bytes: blob.size, format: ext.toUpperCase() })
+
         trackDownload({
           format: ext,
           mode: currentMode,
@@ -115,7 +111,7 @@ export default function GenerateButton() {
         URL.revokeObjectURL(url)
 
       } catch (e) {
-        setStatusMsg('Error occurred.')
+        setStatusMsg(t.errorGeneric)
         console.error(e)
       } finally {
         setTimeout(() => {
@@ -126,75 +122,52 @@ export default function GenerateButton() {
     })
   }
 
+  const showStatus = isPending || statusMsg !== ''
+  const statusBlock = showStatus && (
+    <div className={s.status} role="status">
+      <div className={s.progressTrack}>
+        <div className={s.progressFill} style={{ transform: `scaleX(${progress / 100})` }} />
+      </div>
+      <p className={s.statusText}>{statusMsg}</p>
+    </div>
+  )
+  const generateButton = (
+    <button
+      type="button"
+      disabled={isGenerateDisabled || isPending}
+      onClick={handleGenerate}
+      className={button({ tone: 'primary', size: 'lg', block: true })}
+    >
+      {isPending ? t.generating : t.generate}
+    </button>
+  )
+
   return (
     <>
       {inAppModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setInAppModal(false) }}
-        >
-          <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl p-6">
-            <div className="flex items-center justify-between mb-5">
-              <h2 className="text-base font-semibold text-neutral-100">{t.inAppBrowserTitle}</h2>
-              <button
-                onClick={() => setInAppModal(false)}
-                className="text-neutral-500 hover:text-neutral-300 transition-colors text-lg leading-none"
-              >
-                ✕
-              </button>
-            </div>
-            <p className="text-sm text-neutral-300 leading-relaxed whitespace-pre-line">{t.inAppBrowserNotice}</p>
-            <button
-              onClick={() => setInAppModal(false)}
-              className="mt-6 w-full py-2.5 rounded-lg bg-neutral-800 text-neutral-300 text-sm hover:bg-neutral-700 transition-colors"
-            >
+        <Modal
+          title={t.inAppBrowserTitle}
+          onClose={() => setInAppModal(false)}
+          closeLabel={t.close}
+          footer={
+            <button type="button" onClick={() => setInAppModal(false)} className={button({ tone: 'secondary', block: true })}>
               {t.close}
             </button>
-          </div>
-        </div>
-      )}
-      {/* 데스크탑: 기존 위치에 그대로 표시 */}
-      <div className="hidden lg:flex lg:flex-col gap-1">
-        {(isPending || statusMsg) && (
-          <div className="flex flex-col gap-1">
-            <div className="w-full h-1 bg-neutral-800 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-violet-500 transition-all duration-100"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-            <p className="text-xs text-neutral-500 text-center">{statusMsg}</p>
-          </div>
-        )}
-        <button
-          disabled={isGenerateDisabled || isPending}
-          onClick={handleGenerate}
-          className="w-full py-4 rounded-xl bg-violet-600 hover:bg-violet-500 active:scale-[0.98] text-white font-semibold text-base transition-all disabled:bg-neutral-700 disabled:text-neutral-500 disabled:cursor-not-allowed"
+          }
         >
-          {isPending ? t.generating : t.generate}
-        </button>
+          <p className={s.noticeText}>{t.inAppBrowserNotice}</p>
+        </Modal>
+      )}
+      {/* 데스크탑: 미리보기 아래, 버튼이 움직이지 않도록 상태는 버튼 아래에 표시 */}
+      <div className={s.desktop}>
+        {generateButton}
+        {statusBlock}
       </div>
 
       {/* 모바일: 하단 고정 (푸터 보이면 숨김) */}
-      <div className={`lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-neutral-950/95 backdrop-blur-sm border-t border-neutral-800 px-4 py-3 flex flex-col gap-1.5 transition-transform duration-200 ${footerVisible ? 'translate-y-full' : 'translate-y-0'}`}>
-        {(isPending || statusMsg) && (
-          <div className="flex flex-col gap-1">
-            <div className="w-full h-1 bg-neutral-800 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-violet-500 transition-all duration-100"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-            <p className="text-xs text-neutral-500 text-center">{statusMsg}</p>
-          </div>
-        )}
-        <button
-          disabled={isGenerateDisabled || isPending}
-          onClick={handleGenerate}
-          className="w-full py-3.5 rounded-xl bg-violet-600 hover:bg-violet-500 active:scale-[0.98] text-white font-semibold text-base transition-all disabled:bg-neutral-700 disabled:text-neutral-500 disabled:cursor-not-allowed"
-        >
-          {isPending ? t.generating : t.generate}
-        </button>
+      <div className={`${s.mobileBar} ${footerVisible ? s.mobileBarHidden : ''}`}>
+        {statusBlock}
+        {generateButton}
       </div>
     </>
   )

@@ -1,4 +1,6 @@
 import type { Lang } from '../../../shared/i18n/messages.js'
+import Modal from '../../../shared/ui/Modal.js'
+import * as st from './PrivacyModal.css.js'
 
 interface PrivacyModalProps {
   lang: Lang
@@ -64,40 +66,15 @@ export default function PrivacyModal({ lang, onClose }: PrivacyModalProps) {
   const c = CONTENT[lang]
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
-    >
-      <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl flex flex-col max-h-[80vh]">
-        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-neutral-800">
-          <h2 className="text-base font-semibold text-neutral-100">{c.title}</h2>
-          <button
-            onClick={onClose}
-            className="text-neutral-500 hover:text-neutral-300 transition-colors text-lg leading-none"
-            aria-label="닫기"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div className="overflow-y-auto px-6 py-4 flex flex-col gap-5">
-          {c.sections.map((s) => (
-            <div key={s.heading}>
-              <p className="text-xs font-semibold text-neutral-400 mb-1">{s.heading}</p>
-              <p className="text-sm text-neutral-300 leading-relaxed">{s.body}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="px-6 py-3 border-t border-neutral-800">
-          <button
-            onClick={onClose}
-            className="w-full py-2 text-sm text-neutral-500 hover:text-neutral-300 transition-colors"
-          >
-            {c.close}
-          </button>
-        </div>
+    <Modal title={c.title} onClose={onClose} closeLabel={c.close}>
+      <div className={st.sections}>
+        {c.sections.map((section) => (
+          <section key={section.heading}>
+            <h3 className={st.heading}>{section.heading}</h3>
+            <p className={st.body}>{section.body}</p>
+          </section>
+        ))}
       </div>
-    </div>
+    </Modal>
   )
 }
